@@ -3,6 +3,15 @@
 All notable changes to the Marine Video Portal. Dates are UTC, matching the
 commit history (`git log --oneline`).
 
+## 2027-01-01 — Last glob/minimatch alerts cleared
+
+- **`overrides` gives Sentry's bundler plugin a patched glob.** `@sentry/bundler-plugins` requires glob ^13 (and Sentry
+  11 still ^14), and no 13.x or 14.x release is patched, so the glob and minimatch alerts could not be fixed within
+  range. `package.json` now overrides glob to ^15.0.21 for that package alone, which brings minimatch 11.0.33. The
+  plugin uses glob in one place (`globFiles`: `glob(patterns, { absolute, nodir, root })`, collecting build output
+  for source-map upload); glob 15 keeps that call, and it returns the same files as glob 13 for Sentry's own patterns.
+  `npm audit` reports 0 vulnerabilities. **Remove the override** once Sentry's own range reaches a patched glob.
+
 ## 2027-01-01 — Dependabot alerts cleared
 
 - **Lockfile moved past the open Dependabot alerts** where a fix exists within range: vite 8.3.4 → 8.4.6 (dev server
