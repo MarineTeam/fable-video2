@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { formatTimestamp } from '../lib/chapters';
+import { announceEnded, announceTime, obey } from '../lib/features/playerEvents';
 import { linkAtTime } from '../lib/timestampLink';
 import TranscriptPanel from './TranscriptPanel';
 
@@ -56,6 +57,7 @@ export default function ResumablePlayer({
   useEffect(() => {
     let cancelled = false;
     let player;
+    let disconnect;
     (async () => {
       try {
         const mod = await import('player.js');
@@ -65,6 +67,14 @@ export default function ResumablePlayer({
         playerRef.current = player;
         player.on('ready', () => {
           setCanSeek(true);
+          // The signed-in watch page's other parts (lib/features) follow along
+          // and can ask for a moment. Not on share or public pages.
+          const connected = trackProgress && !shareId;
+          if (connected) {
+            disconnect?.(); // 'ready' can arrive more than once
+            disconnect = obey(player);
+            player.on('ended', () => announceEnded(videoId));
+          }
           if (startExplicit ? initialTime >= 0 : initialTime > 5) {
             try {
               player.setCurrentTime(initialTime);
@@ -86,6 +96,7 @@ export default function ResumablePlayer({
             // Tracked even when trackProgress is off: the copy-link button is
             // useful on the public watch page too, and this costs nothing.
             setPosition(Math.floor(seconds || 0));
+            if (connected) announceTime(videoId, seconds, duration);
             // The public watch page passes trackProgress={false}: an anonymous
             // visitor has no email to key history against, so reporting would
             // only fire 401s at a guarded endpoint.
@@ -119,6 +130,7 @@ export default function ResumablePlayer({
     })();
     return () => {
       cancelled = true;
+      disconnect?.();
       playerRef.current = null;
       setCanSeek(false);
       try {

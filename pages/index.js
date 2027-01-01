@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import AppShell from '../components/AppShell';
+import HomeExtras from '../components/features/HomeExtras';
+import SearchMoment, { momentHref, useMoments } from '../components/features/SearchMoment';
 import { PlayIcon, SearchIcon, ChevronLeftIcon, ChevronRightIcon } from '../components/icons';
 import { auth0 } from '../lib/auth0';
 import { normalizeEmail, trustedEmail } from '../lib/auth';
@@ -99,6 +101,7 @@ export default function Home({ user, isAdmin: admin, approved, geoBlocked, unver
       // never shown as "no passages", which would be a false statement.
       .catch(() => setBooksState('error'));
   };
+  const moments = useMoments(query, videos.map((v) => v.guid));
   const router = useRouter();
 
   // A link can open the library already searched — the watch page's passage
@@ -282,6 +285,7 @@ export default function Home({ user, isAdmin: admin, approved, geoBlocked, unver
 
   return (
     <AppShell siteName={siteName} user={user} isAdmin={admin} approved>
+      {!query && !activeCollection && page === 1 ? <HomeExtras /> : null}
       {savedIds.length > 0 && !query && !activeCollection && page === 1 ? (
         <section className="cw-section">
           <h2 className="section-title">My list</h2>
@@ -427,7 +431,7 @@ export default function Home({ user, isAdmin: admin, approved, geoBlocked, unver
           {videos.map((v) => {
             const p = progressMap[v.guid];
             return (
-              <Link key={v.guid} href={`/watch/${v.guid}`} className="vcard card">
+              <Link key={v.guid} href={momentHref(v.guid, moments[v.guid])} className="vcard card">
                 <span className="vthumb">
                   {v.thumbnail ? (
                     <img src={v.thumbnail} alt="" loading="lazy" />
@@ -446,7 +450,10 @@ export default function Home({ user, isAdmin: admin, approved, geoBlocked, unver
                     </span>
                   ) : null}
                 </span>
-                <span className="vtitle">{v.title}</span>
+                <span className="vtitle">
+                  {v.title}
+                  <SearchMoment moment={moments[v.guid]} />
+                </span>
               </Link>
             );
           })}
@@ -454,9 +461,12 @@ export default function Home({ user, isAdmin: admin, approved, geoBlocked, unver
       ) : (
         <div className="list-rows">
           {videos.map((v) => (
-            <Link key={v.guid} href={`/watch/${v.guid}`} className="row card">
+            <Link key={v.guid} href={momentHref(v.guid, moments[v.guid])} className="row card">
               <PlayIcon />
-              <span className="row-title">{v.title}</span>
+              <span className="row-title">
+                {v.title}
+                <SearchMoment moment={moments[v.guid]} />
+              </span>
               {v.length ? <span className="muted">{fmtDuration(v.length)}</span> : null}
             </Link>
           ))}

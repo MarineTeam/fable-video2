@@ -5,6 +5,7 @@ import QueryMonitor from '../components/QueryMonitor';
 import { applyTheme, validateTheme, THEME_STORAGE_KEY } from '../lib/theme';
 import { siteNameOrDefault } from '../lib/siteName';
 import '../styles/globals.css';
+import '../styles/features.css';
 
 export default function App({ Component, pageProps }) {
   // Server-resolved and passed through page props, so the tab title is

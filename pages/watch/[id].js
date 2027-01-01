@@ -18,6 +18,9 @@ import { withSiteName } from '../../lib/siteNameStore';
 import SaveToListButton from '../../components/SaveToListButton';
 import RatingButtons from '../../components/RatingButtons';
 import Comments from '../../components/Comments';
+import SpokenPassages from '../../components/features/SpokenPassages';
+import WatchExtras from '../../components/features/WatchExtras';
+import { spokenLabels } from '../../lib/features/spokenStore';
 import { getMyList } from '../../lib/mylistStore';
 import { isSaved } from '../../lib/mylist';
 import { getRatings } from '../../lib/ratingsStore';
@@ -26,14 +29,16 @@ import { parseTimeParam } from '../../lib/timestampLink';
 import { compareReferences, formatReference, parseReferences } from '../../lib/scripture';
 import { passageSearchHref } from '../../lib/searchLink';
 
-async function gssp({ req, res, params, query }) {
+async function gssp({ req, res, params, query, resolvedUrl }) {
   const id = String(params.id || '');
   if (!/^[0-9a-f-]{10,64}$/i.test(id)) return { notFound: true };
 
   const session = await auth0.getSession(req, res);
   if (!session) {
+    // The whole address, so a link to a moment or a clip survives signing in.
+    const returnTo = encodeURIComponent(resolvedUrl || `/watch/${id}`);
     return {
-      redirect: { destination: `/auth/login?returnTo=${encodeURIComponent(`/watch/${id}`)}`, permanent: false },
+      redirect: { destination: `/auth/login?returnTo=${returnTo}`, permanent: false },
     };
   }
   const email = trustedEmail(session.user);
@@ -100,6 +105,7 @@ async function gssp({ req, res, params, query }) {
   // broken page (lib/chaptersStore.js already swallows).
   const chapters = await getVideoChapters(video.guid);
   const notes = await getVideoNotes(video.guid);
+  const spoken = (await spokenLabels([video.guid]))[video.guid] || [];
   // Read server-side so the toggle never paints 'Save' on a video already
   // saved. getMyList already swallows read failures into {}, so an unreadable
   // list starts it unsaved — which one click corrects.
@@ -134,6 +140,7 @@ async function gssp({ req, res, params, query }) {
       watermark,
       chapters,
       notes,
+      spoken,
       saved,
       vote,
     },
@@ -153,6 +160,7 @@ export default function Watch({
   siteName,
   chapters,
   notes,
+  spoken,
   saved,
   vote,
 }) {
@@ -181,6 +189,7 @@ export default function Watch({
         chapters={chapters}
         showTranscript
       />
+      <WatchExtras videoId={video.guid} />
       {/* Shown for notes OR for passages alone: a passage can come from the
           title, and a video with no notes must still get its links. */}
       {notes || passages.length ? (
@@ -211,6 +220,7 @@ export default function Watch({
           ) : null}
         </section>
       ) : null}
+      <SpokenPassages labels={spoken} shown={passages.map(formatReference)} hrefFor={passageSearchHref} />
       <Comments guid={video.guid} />
     </AppShell>
   );

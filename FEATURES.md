@@ -266,12 +266,41 @@ Current as of **v2.4.0** (rebuilt on Next.js 16 / React 19 / Auth0 v4). Grouped 
 - **Query Monitor performance panel** — an opt-in floating widget, visible to signed-in users, showing Redis query count/time, outbound bunny.net/Resend/web-push call count/time, SSR cost, client render time, and process memory/uptime, with a per-request breakdown on click. Gated entirely behind `QUERY_MONITOR_ENABLED` (see Configuration knobs below); off by default with no instrumentation overhead.
 - **Clean up stale items** _(admin, Shares tab)_ — sweeps shares whose record has aged past its grace window and bundles whose every member share has since expired or been revoked, so an emptied bundle doesn't sit around indefinitely after its last live item is gone.
 
+## Series, notes, live events and staff tools
+
+For viewers:
+
+- **Search opens at the right moment** — a result found in a transcript shows the line and its time, and opens there. A phrase split across two lines is found too.
+- **Series and "Up next"** — `/series` lists ordered sets of videos with each person's progress; the watch page says "Part 2 of 6" and offers the next one when a video ends. Each person sees only the videos they may watch, numbered without gaps.
+- **Replies and reports on comments** — replies go one level deep. The author of a comment is told of a reply, and moderators of a report, by push notification where push is set up (no email). Anyone can report a comment; each person counts once and is not named.
+- **My notes** — private notes at a moment of a video, listed at `/my-notes`. Nobody else can see them in the portal, staff included; they are in an owner's backup file.
+- **Clip links** — *Share a clip* copies a link with a start and an end (`?t=730&end=870`); playback stops at the end. It gives nobody access.
+- **Passages mentioned** — Bible passages *said* in a recording ("Philippians chapter two, verses five to eight") are shown under it and count in Browse by book and passage search.
+- **Required viewing** — what a viewer's groups have been asked to watch, by when, and what is left, on the homepage.
+- **Live events** — `/live` plays a stream from YouTube, Vimeo, Cloudflare Stream or bunny.net for the people it is for. Its address is handed out only to them, and only from 15 minutes before the start.
+- **Weekly email** _(opt-in, on the activity page)_ — new videos, required viewing and unfinished videos, worked out with that person's own access. Every email has a one-click unsubscribe that needs no sign-in.
+
+For staff, in `/admin` → **Tools**. Each section appears only for those who hold its capability:
+
+| Section | Needs | What it does |
+|---|---|---|
+| Series | `videos.manage`, no group limit | Create, order and delete series |
+| Required viewing | `groups.manage`, no group limit | Ask groups to watch videos by a date, and see who has finished |
+| Live events | `videos.manage`, no group limit | Schedule a stream for everyone or for some groups |
+| Comments | `comments.manage` | Reported comments first, then the latest on every video; keep or remove |
+| Transcripts | `videos.manage` | Correct a line, or a misheard word everywhere; corrections are put back if the transcript is fetched again |
+| Drop-off | `analytics.read` | How many viewers played each twentieth of a video |
+| Export | the same capability as the screen (`viewers.read`, `shares.read`, `analytics.read`, `audit.read`), no group limit | CSV files of viewers, share links, watch activity and the audit log |
+| Backup | owners only | Download everything the portal stores, and restore it |
+
+Staff limited to certain groups see only those groups' videos here, and never an address they could not see elsewhere.
+
 ## Configuration knobs (environment)
 - `BUNNY_CDN_HOSTNAME` — enables thumbnails.
 - `BUNNY_CDN_TOKEN_KEY` — signs thumbnail URLs when the pull-zone token key differs from the embed key.
 - `SENTRY_*` — enable error monitoring and source-map upload.
 - `NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` — enable push notifications (both required; generate with `npx web-push generate-vapid-keys`). `VAPID_SUBJECT` optionally overrides the contact URI.
-- `CRON_SECRET` — switches on the scheduled transcript collector (`/api/cron/transcripts`, scheduled in `vercel.json`). At least 16 random characters; Vercel sends it to the job automatically. Unset (or shorter), the route answers 404 and collection happens only when an admin opens the Videos tab. The schedule is daily (`0 6 * * *`, UTC) because Vercel's Hobby plan refuses to deploy anything more frequent; on Pro, change it to `*/15 * * * *`.
+- `CRON_SECRET` — switches on the weekly email (`/api/cron/digest`) and the scheduled transcript collector (`/api/cron/transcripts`, scheduled in `vercel.json`). At least 16 random characters; Vercel sends it to the job automatically. Unset (or shorter), the route answers 404 and collection happens only when an admin opens the Videos tab. The schedule is daily (`0 6 * * *`, UTC) because Vercel's Hobby plan refuses to deploy anything more frequent; on Pro, change it to `*/15 * * * *`.
 - `RESEND_API_KEY` — enable emailing/resending share links via Resend. `MAIL_FROM` optionally sets the from address (a Resend-verified sender; defaults to `onboarding@resend.dev`).
 - `GEO_WHITELIST` / `ADMIN_GEO_WHITELIST` — comma-separated ISO country codes for the viewer / admin geo whitelists (see Authentication & access control above). Each only takes effect once its enforcement toggle is turned on in `/admin` → Settings; off and inert by default.
 - `ADMIN_GEO_BYPASS_EMAILS` — comma-separated admin emails that always skip the admin geo check, regardless of country or the enforcement toggle. A standing safety net armed ahead of travel, not an in-the-moment fix — env var changes need a redeploy. Empty/unset by default.
@@ -293,7 +322,12 @@ Current as of **v2.4.0** (rebuilt on Next.js 16 / React 19 / Auth0 v4). Grouped 
   them presenting a partial library as the whole one. Plain title search is done by bunny across everything. Only the
   66-book Protestant canon is read for passages.
 - **A cut search says so** — two caps shorten a search: 25 note/transcript matches pulled in by id, then the admin's homepage count (and a passage search that could not read every title is reported the same way). Both are now reported rather than quietly returning a shorter list, because a viewer whose sermon was match 26 otherwise saw a search that confidently did not contain it. The count is only claimed when it is **exact**: matches dropped at the union cap were never fetched, so whether they would have survived the group and schedule filters is genuinely unknown, and the notice says "and there are more" rather than inventing a number.
-- **Comments are flat, final and quiet** — no replies or threads, no editing (delete and post again), no notification of a new one, and no "report" button or admin list of recent comments: moderation happens on the watch page itself. Not on public links or share links, whose viewers are not approved accounts.
+- **Comments cannot be edited** — delete and post again. They are not on public links or share links, whose viewers are not approved accounts.
+- **Watch coverage is what the browser reports** — good enough to see who has finished, not proof against someone forging requests. A video counts as finished at 18 of its 20 parts. Drop-off counting starts with this release, so older viewing is not in the chart.
+- **A live stream is only as private as its service** — the portal decides who is given the address, not who can use it afterwards. Use an unlisted stream, or one limited to the portal's address. There is no chat, and a recording is not imported.
+- **Corrected transcripts do not change the captions in the player** — those are bunny.net's own copy.
+- **Spoken passages come from machine transcripts** — only when the book is named in full with a chapter or verse, and an existing library fills in 25 videos per search.
+- **A backup is taken by hand and holds personal data** — restoring one brings back people and share links removed since it was made. Transcripts, push subscriptions and podcast links are left out.
 - **Data left by viewers removed before 2026-10-11** — removing a viewer now deletes their progress, saved list, votes and
   comments, but people removed before that change were removed without it, and nothing sweeps up after them. Their comments
   can be deleted by hand; their old votes are still in the totals until a *Recount ratings* (which counts only stored votes,

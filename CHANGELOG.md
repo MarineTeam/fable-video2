@@ -3,6 +3,18 @@
 All notable changes to the Marine Video Portal. Dates are UTC, matching the
 commit history (`git log --oneline`).
 
+## 2027-01-01 — Series, notes, live events, weekly email and staff tools
+
+- **Thirteen features, built the same way in all three portals** (`lib/features`, `components/features`; what differs
+  is in `lib/portal.js`): search results that open at the moment something is said; series with "Up next"; replies,
+  reports and a staff list for comments; private timestamped notes; a weekly email; Bible passages from transcripts;
+  clip links; transcript correction; a drop-off chart; CSV exports; backup and restore; required viewing with a report;
+  and live events. Staff find theirs in the new **Tools** tab.
+- **Nothing changes until it is used**: with no series, event or required viewing set up, the homepage is as it was.
+  The weekly email is offered only with email and `CRON_SECRET` set up.
+- **Tests**: `features.test.js` covers the rules; `features.redis.test.js` runs every new route through the real access
+  rules, the real Upstash client and a real redis-server.
+
 ## 2027-01-01 — Caption sanitizer in one pass (CodeQL #8)
 
 - **`lib/captions.js` strips cue markup and stray brackets in a single replace.** The old two-step strip (tags, then

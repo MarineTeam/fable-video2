@@ -1,3 +1,5 @@
+import { notifyComment } from '../../lib/features/commentNotify';
+import { clearReport } from '../../lib/features/commentReports';
 import { withMonitorApi } from '../../lib/monitor';
 import { auth0 } from '../../lib/auth0';
 import { requireViewer, resolveActor } from '../../lib/guard';
@@ -15,7 +17,8 @@ import { addComment, deleteComment, getComment, listComments } from '../../lib/c
 // Comments under a video.
 //
 //   GET    ?guid=...             -> { comments: [...] }, oldest first
-//   POST   { guid, text }        -> { comment } — added as the caller
+//   POST   { guid, text, parentId? } -> { comment } — added as the caller, as a
+//                                      reply when parentId names a comment
 //   DELETE ?guid=...&id=...      -> removes one comment
 //
 // GATED LIKE WATCHING, in the watch page's order: approved viewer + geo
@@ -90,6 +93,17 @@ async function handler(req, res) {
     const cleaned = cleanCommentText(req.body?.text);
     if (!cleaned.ok) return res.status(400).json({ error: cleaned.error });
 
+    // A reply to a reply joins the same thread, so nesting stays one level.
+    let parent = null;
+    if (req.body?.parentId !== undefined) {
+      try {
+        parent = await getComment(video.guid, req.body.parentId);
+      } catch {
+        return res.status(502).json({ error: 'Could not save your comment' });
+      }
+      if (!parent) return res.status(404).json({ error: 'That comment is no longer there' });
+    }
+
     let profileName = '';
     try {
       profileName = (await auth0.getSession(req, res))?.user?.name || '';
@@ -101,8 +115,10 @@ async function handler(req, res) {
         email: viewer.email,
         name: displayName(profileName, viewer.email),
         text: cleaned.text,
+        parentId: parent ? parent.parentId || parent.id : null,
       });
       if (!result.ok) return res.status(409).json({ error: 'This video has reached its comment limit' });
+      await notifyComment({ video, comment: result.comment, parent });
       return res.json({ comment: commentView(result.comment, viewOptions) });
     } catch {
       return res.status(502).json({ error: 'Could not save your comment' });
@@ -123,6 +139,7 @@ async function handler(req, res) {
   }
   try {
     await deleteComment(video.guid, comment.id);
+    await clearReport(video.guid, comment.id).catch(() => {});
   } catch {
     return res.status(502).json({ error: 'Could not delete the comment' });
   }

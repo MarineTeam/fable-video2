@@ -13,6 +13,7 @@ import { matchingTranscriptGuids } from '../../lib/captions';
 import { loadAllTranscriptText, matchingTranslatedGuids } from '../../lib/captionsStore';
 import { bookIndex, parsePassageQuery, parseReferences, passageMatches } from '../../lib/scripture';
 import { listAllVideos } from '../../lib/videoLibrary';
+import { spokenRefs } from '../../lib/features/spokenStore';
 
 const PAGE_SIZE = 10;
 
@@ -81,11 +82,12 @@ async function handler(req, res) {
         Date.now(),
         groupIds
       );
-      const notesByGuid = await loadAllNotes();
+      const [notesByGuid, spoken] = await Promise.all([loadAllNotes(), spokenRefs(visible.map((v) => v.guid))]);
       // Titles AND notes: a search for a book's name now passage-matches
       // titles too (below), so a book cited only in a title is listed AND
-      // found when clicked.
-      const books = bookIndex(visible, (v) => citedIn(v, notesByGuid[v.guid]));
+      // found when clicked. Passages heard in a recording count as well, and
+      // the same search below finds them.
+      const books = bookIndex(visible, (v) => citedIn(v, notesByGuid[v.guid]).concat(spoken[v.guid] || []));
       return res.json({ books, truncated });
     } catch {
       return res.status(502).json({ error: 'Could not load the book list' });
@@ -180,12 +182,13 @@ async function handler(req, res) {
           const { videos: all, truncated } = await listAllVideos();
           titleScanIncomplete = truncated;
           const have = new Set(candidates.map((v) => v.guid));
+          const spoken = await spokenRefs(all.map((v) => v.guid));
           const byTitle = all.filter(
             (v) =>
               v?.guid &&
               !have.has(v.guid) &&
               isPlayable(v) &&
-              passageMatches(parseReferences(v.title || ''), passage)
+              passageMatches(parseReferences(v.title || '').concat(spoken[v.guid] || []), passage)
           );
           candidates = candidates.concat(byTitle);
         } catch {

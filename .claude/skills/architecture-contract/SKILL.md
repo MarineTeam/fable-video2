@@ -247,3 +247,59 @@ still defensively handle string values.
 | `transcript_text` | HASH | videoGuid → the same words as one string (**new 2026-09-19**) | written together with `transcripts` by `setVideoTranscript` | HGETALL `loadAllTranscriptText` (`/api/videos` search union) | none. Split from `transcripts` on purpose: search needs one HGETALL and **none of the timings**, and cue arrays are bulky (~1,500 per 90-minute service) |
 | `mylist:<email>` | HASH | videoGuid → epoch ms when saved (**new 2026-09-19**) | HSET `lib/mylistStore.js` `saveToMyList` / HDEL `removeFromMyList`, via `pages/api/mylist.js` | HGETALL `getMyList` (`/watch/[id]` toggle, server-rendered) and `/api/mylist` GET, which returns **ids only** | none. Capped at `MAX_ITEMS` (200) by `lib/mylist.js`, refused at the cap on write. Keyed by email exactly like `progress:<email>`, and deliberately a separate key: progress is written on a timer, this only by a click |
 | `notes` | HASH | videoGuid → string (**new 2026-09-13**) | HSET/HDEL `lib/notesStore.js` `setVideoNotes` via `pages/api/admin/notes.js`; HDEL on video delete | HGETALL `loadAllNotes` (admin list, `/api/videos` search widening, feed item descriptions), HGET `getVideoNotes` | none; ≤4000 chars, control/zero-width stripped, tabs and newlines kept. Empty DELETES the key. **Search (2026-09-23):** `noteMatches` also matches a query that IS a scripture reference against the passages `lib/scripture.js` reads from the notes — it only adds matches, and every candidate still goes through `/api/videos`'s scope → schedule pipeline. `lib/scripture.js` is pure and client-bundled: no regex lookbehind (a parse-time SyntaxError in Safari before 16.4). **Browse by book** is `GET /api/videos?index=books` — a MODE of that route, so it passes the one `requireViewer` gate and the scope/schedule already resolved there — counted after `isPlayable` → scope → schedule over every page of the library (bounded at 10 × 100, truncation reported). A count is information; counting wider would leak what the filters hide. **Word stems (2026-09-23):** `noteMatches` also matches a query's words by stem (`lib/stem.js`) — additive; a passage query is answered by passage overlap ALONE, or stems would widen "Philippians 2" to the whole book. Verify: `npm test -- scripture notes searchLink booksIndexRoute stem`; `grep -n "(?<" lib/scripture.js` prints nothing |
+
+## lib/features: what must stay true (2027-01-01)
+
+Series, notes, clips, required viewing, live events, the weekly email, spoken passages, transcript
+corrections, comment reports, exports and backup live in `lib/features` and `components/features`,
+**the same files in all three portals**. Everything specific to this one is in `lib/portal.js`. Change a
+shared file in one portal and the others need the same change; do not import this portal's own modules
+into it (`lib/scripture.js`, `lib/comments.js` and `lib/redis.js` are the exceptions — all three have them).
+
+- **Access has one answer.** Viewer routes call `requireViewerCtx`, then `visibleVideo` / `visibleVideos`, which apply
+  the portal's own approval, region, group and publish-window rules. A video out of reach and one that does not exist
+  are both the same 404.
+- **Staff routes call `requireStaffCtx` first.** Portal-wide ones pass `unscoped: true`; the rest ask
+  `videoAllowed(video)`. Backup is owners only. `admin/tools` opens to any capability it lists and returns only the
+  sections that person may use.
+- **`/api/unsubscribe` has no session, on purpose.** Its HMAC token names one address, and the one thing it can do is
+  turn that address's email off. POST only, so a link scanner cannot trigger it. `middleware.js`'s matcher leaves it out.
+- **`/api/cron/digest`** is gated by `CRON_SECRET` like the other job. An address is claimed before its email is sent
+  and released on failure: never two in a week. Access is decided at sending time.
+- **A live address reaches only the people the event is for**, and only once it opens. It is framed only if
+  `embedAddress` recognises the service.
+- **Watch coverage is client-reported.** Nothing may be unlocked by it.
+- **A backup never contains** push subscriptions, podcast tokens or transcripts (`LEFT_OUT` in `backup.js`). A new key
+  that is a credential must be added there.
+- **New keys here go into `cleanup.js`**, which the per-video and per-viewer clean-up call.
+
+| Route | Guard |
+|---|---|
+| `series`, `my-notes`, `watched`, `required`, `live`, `digest`, `search-moments`, `comment-report` | `requireViewerCtx` |
+| `admin/series`, `admin/live` | `videos.manage`, unscoped |
+| `admin/required` | `groups.manage`, unscoped |
+| `admin/export` | the capability of each file, unscoped |
+| `admin/transcript` · `admin/dropoff` · `admin/comments` | `videos.manage` · `analytics.read` · `comments.manage`, per video under a group limit |
+| `admin/tools` | any of the above |
+| `admin/backup` | owner |
+| `cron/digest` | `CRON_SECRET` |
+| `unsubscribe` | signed token |
+
+| Key (after `fable2:`) | Type | Shape | Written by | Limit |
+|---|---|---|---|---|
+| `watched:{email}` | HASH | video id → bitmask of the 20 parts played | `PLAY_SCRIPT` (`watchedStore.js`) via `/api/watched` | deleted with the viewer |
+| `retention:{video}` | HASH | part 0–19 → how many viewers played it; no identity | the same script, staff left out | deleted with the video |
+| `mynotes:{email}` | HASH | video id → that person's notes | `myNotes.js` via `/api/my-notes`; read only for its owner | deleted with the viewer |
+| `series` | HASH | id → `{title, description, videoIds}` | `seriesStore.js` | 200 series |
+| `assignments` | HASH | id → `{title, note, groupIds, videoIds, due}` | `assignments.js` | 100 |
+| `live` | HASH | id → event, including the embed address | `liveStore.js` | 100 |
+| `commentreports` | HASH | `{video}:{comment}` → `{by: [keyed hashes], at}`; never an address | `commentReports.js` | cleared with the comment or video |
+| `transcript_fixes` | HASH | `{video}[:{lang}]` → `[{start, from, to}]` | `transcriptFixes.js`, reapplied by the captions store on every write | 2,000 per transcript; deleted with the video |
+| `spokenrefs` | HASH | video id → passages said; derived, rebuilt when missing | `spokenStore.js` | dropped when the transcript changes |
+| `digest_optin` | HASH | email → when they turned the weekly email on | `digestStore.js` | deleted with the viewer |
+| `digest_sent:{Monday}` | SET | addresses claimed for that week's email | `digestStore.js` | 21 days |
+
+Comments (`comments:{video}`) also gained `parentId`, always a top-level comment.
+
+**Verify with:** `npm test -- features scopedStaffRoutes`. `features.redis.test.js` runs every route above against a
+real redis-server, and fails if a route built on `lib/portal.js` is not in its list.
