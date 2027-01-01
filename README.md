@@ -70,7 +70,7 @@ pages/
   _app.js                 Theme bootstrap, service-worker registration, idle-timeout mount
   _document.js            No-flash palette script (applies cached theme pre-paint), PWA links
   index.js                Homepage — thumbnail grid/list, search, collections, continue-watching, My List, Browse by book
-  admin.js                Tabbed admin panel (server-gated) — Videos/Viewers/Groups/Roles/Shares/Settings/Activity/Analytics
+  admin.js                Tabbed admin panel (server-gated) — Videos/Viewers/Groups/Roles/Shares/Settings/Activity/Analytics/Tools
   activity.js             Watch history — your own, or (staff) any approved viewer's
   watch/[id].js           Watch page — fresh signed embed per request, resume, chapters, transcript, rating, comments
   watch/public/[id].js    The public door — one public video, no account (rules in lib/publicWatch.js)
@@ -83,6 +83,9 @@ pages/
     mylist.js             The viewer's own saved queue
     rating.js             The viewer's own rating of one video
     comments.js           Comments under a video — list / add / delete (author or comments.manage)
+    series.js, my-notes.js, watched.js, required.js, live.js, digest.js,
+    search-moments.js, comment-report.js     Viewer routes of lib/features (below)
+    unsubscribe.js        Stops the weekly email from its signed link — no session, POST only
     transcript/[id].js    One video's transcript, for the watch page
     request-access.js     File a self-serve access request (signed in, not yet approved)
     feed-token.js         The viewer's own podcast feed URL
@@ -172,6 +175,9 @@ lib/
   mylist.js / mylistStore.js             My List
   ratings.js / ratingsStore.js / ratingScripts.js   Per-viewer ratings; Lua keeps totals equal to votes
   comments.js / commentsStore.js         Comments: rules (pure) and storage (atomic per-video cap)
+  portal.js               What lib/features needs from this portal: access, library, groups, mail
+  features/               Series, notes, required viewing, live events, weekly email, spoken passages,
+                          transcript corrections, exports, backup. The same files in all three portals.
   publicVideos.js / publicVideosStore.js / publicWatch.js   Public (unlisted) videos and their door
   podcast.js / podcastStore.js           Per-subscriber podcast feed and tokens
   siteName.js / siteNameStore.js         The admin-set display name
@@ -235,7 +241,7 @@ eslint.config.mjs         ESLint 10 flat config (next/core-web-vitals)
 | `SENTRY_ORG` / `SENTRY_PROJECT` / `SENTRY_AUTH_TOKEN` | Enable Sentry source-map upload during build. |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Enable **push notifications** (new-video announcements + admin broadcasts). Set **both** to turn the feature on; leave unset and the "Notify me" button and broadcast form stay hidden. Generate a keypair with `npx web-push generate-vapid-keys`. `NEXT_PUBLIC_VAPID_PUBLIC_KEY` is baked in at build time — changing it needs a rebuild, not just a restart. |
 | `VAPID_SUBJECT` | Contact URI for push (a `mailto:` address or https URL). Defaults to `mailto:<first ADMIN_EMAILS entry>`. |
-| `CRON_SECRET` | Optional. Switches on the scheduled transcript collector (`/api/cron/transcripts`, scheduled daily in `vercel.json`). 16+ random characters (**secret**); Vercel sends it to the job automatically. Unset → the route answers 404. |
+| `CRON_SECRET` | Optional. Switches on the weekly email (`/api/cron/digest`) and the scheduled transcript collector (`/api/cron/transcripts`, scheduled daily in `vercel.json`). 16+ random characters (**secret**); Vercel sends it to the job automatically. Unset → the route answers 404. |
 | `RESEND_API_KEY` | Enable **emailing share links** to their recipient (via [Resend](https://resend.com)). Unset → the "Email the link" checkbox and "Resend email" button stay hidden and nothing is ever sent. |
 | `MAIL_FROM` | From address for share-link emails, e.g. `Marine Video Portal <share@yourdomain.com>` (must be a Resend-verified sender). Defaults to `onboarding@resend.dev` for testing. |
 | `GEO_WHITELIST` | Comma-separated ISO country codes viewers must connect from, e.g. `US,CA`. Only enforced once the "Enforce viewer geo whitelist" toggle is turned on in `/admin` → Settings (**off by default**); shown read-only there. Unset/empty → inert. |
@@ -333,6 +339,8 @@ grant or restrict access — for that, see the **Groups** tab, which is a separa
   themselves; safe any time), homepage video count, the site **color palette** (7 presets + custom, applied to all visitors), a **push broadcast** composer, **viewer watermark** controls (global on/off default + a viewer-exemption list), **geo location whitelist** enforcement toggles for viewers and admins (each off by default, with their `GEO_WHITELIST`/`ADMIN_GEO_WHITELIST` country lists and the `ADMIN_GEO_BYPASS_EMAILS` bypass list all shown read-only), and a content-protection info panel.
 - **Activity** — the most recent admin actions (add/remove viewer, share create/resend/extend/revoke/unrevoke/purge including bulk actions, private-list add/remove, video rename/delete/reorder/watermark including bulk actions, settings, palette, watermark exemptions, collections).
 - **Analytics** — total views, 30-day views, watch time, video count, a 30-day views chart, a most-watched list, and a **share performance by video** list (shares, recipients, views, started, completed, completion rate, avg progress — the same rollup as the Videos tab's per-video panel, no extra fetch).
+- **Tools** — series, required viewing, live events, all comments, transcript corrections, drop-off, CSV exports and
+  backup; each for those who hold its capability (see "Series, live events, the weekly email and staff tools").
 
 A nav-bar **Activity** link (any signed-in approved viewer or admin) opens `/activity` — a viewer sees their own watch history; an owner, or a staff member holding both `viewers.read` and `analytics.read`, additionally gets a dropdown to look up any approved viewer's history by email (`GET /api/admin/viewer-activity`, guarded by the `analytics.read` capability, reads that viewer's own `progress:<email>` data — nothing new is tracked).
 
@@ -391,6 +399,22 @@ Share links can be delivered to their recipient by email through [Resend](https:
 Set `RESEND_API_KEY` and (recommended) `MAIL_FROM` to a Resend-verified sender. Emails are sent server-side via Resend's REST API — no extra dependency, nothing built into the client bundle.
 
 ---
+
+## Series, live events, the weekly email and staff tools
+
+[FEATURES.md](FEATURES.md) lists what these do. What needs setting up, or care:
+
+- **Weekly email** — needs `RESEND_API_KEY`, the portal's address (`APP_BASE_URL`) and `CRON_SECRET` (16+ random characters). Until
+  all are set, the checkbox is not offered. `/api/cron/digest` runs on Friday and Saturday mornings (UTC,
+  `vercel.json`); nobody gets two in a week, and the second run finishes what the first could not.
+- **Required viewing and group-only events** go by groups (with `GROUP_CONTENT_GATING=1`). Asking a group to watch a video does not
+  give it access; the report marks videos a member cannot see.
+- **Live events** — paste the stream's address from YouTube, Vimeo, Cloudflare Stream or bunny.net. Make the stream
+  unlisted, or limit it to this portal's address at the service: the portal cannot make it private.
+- **Backup** (owners) — *Download a backup* saves one JSON file of everything in Redis except transcripts, rate limits,
+  push subscriptions and podcast links. It holds email addresses and private notes, so store it accordingly. *Restore*
+  replaces every item the file mentions and leaves the rest, which also brings back people removed and share links
+  revoked since. Keep the page open until it says it has finished.
 
 ## Security notes
 

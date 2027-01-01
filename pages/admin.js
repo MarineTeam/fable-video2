@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Tools from '../components/features/admin/Tools';
 import AppShell from '../components/AppShell';
 import EmailTagInput from '../components/EmailTagInput';
 import {
@@ -129,8 +130,18 @@ const TAB_CAPS = {
   Settings: [CAP.SETTINGS_MANAGE],
   Activity: [CAP.AUDIT_READ],
   Analytics: [CAP.ANALYTICS_READ],
+  // Each section inside decides for itself (/api/admin/tools).
+  Tools: [
+    CAP.VIDEOS_MANAGE,
+    CAP.GROUPS_MANAGE,
+    CAP.COMMENTS_MANAGE,
+    CAP.VIEWERS_READ,
+    CAP.SHARES_READ,
+    CAP.AUDIT_READ,
+    CAP.ANALYTICS_READ,
+  ],
 };
-const TAB_ORDER = ['Videos', 'Viewers', 'Groups', 'Roles', 'Shares', 'Settings', 'Activity', 'Analytics'];
+const TAB_ORDER = ['Videos', 'Viewers', 'Groups', 'Roles', 'Shares', 'Settings', 'Activity', 'Analytics', 'Tools'];
 
 export default function Admin({ user, mailOn, pushOn, owner, capabilities, siteName, scopeGroups = null }) {
   const caps = useMemo(() => new Set(capabilities || []), [capabilities]);
@@ -266,6 +277,7 @@ export default function Admin({ user, mailOn, pushOn, owner, capabilities, siteN
       {tab === 'Shares' ? <SharesTab shares={shares} reload={loadShares} mailOn={mailOn} /> : null}
       {tab === 'Settings' ? <SettingsTab pushOn={pushOn} /> : null}
       {tab === 'Activity' ? <ActivityTab /> : null}
+      {tab === 'Tools' ? <Tools /> : null}
       {tab === 'Analytics' ? <AnalyticsTab shareRollup={shareRollup} /> : null}
     </AppShell>
   );

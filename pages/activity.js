@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import ActivityExtras from '../components/features/ActivityExtras';
 import AppShell from '../components/AppShell';
 import { auth0 } from '../lib/auth0';
 import { normalizeEmail, trustedEmail } from '../lib/auth';
@@ -192,6 +193,8 @@ export default function Activity({
 
       {error ? <p className="error-text">{error}</p> : null}
       {items === null && !error ? <p className="muted">Loading…</p> : null}
+
+      <ActivityExtras />
 
       {podcastOn && feedUrl ? (
         <section className="card card-pad">
