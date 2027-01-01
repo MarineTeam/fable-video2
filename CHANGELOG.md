@@ -3,6 +3,14 @@
 All notable changes to the Marine Video Portal. Dates are UTC, matching the
 commit history (`git log --oneline`).
 
+## 2027-01-01 — Next.js 16.5.3 and Sentry 10.78.3 for new critical advisories
+
+- **Locked dependencies moved past two critical advisories.** Next.js 16.4.0 → 16.5.3 (unauthenticated remote code
+  execution in image optimization with SVGs, GHSA-2464-fhr4-w9xw, and in `use cache` functions, GHSA-673q-mjm6-r5xr;
+  plus a Server Actions denial of service, GHSA-p3m5-59mp-jv5r) and @sentry/nextjs 10.75.0 → 10.78.3 (middleware bypass
+  through the tunnel route, GHSA-mchm-gjx6-7h55). `package-lock.json` only. The moderate advisories left (`glob`,
+  `minimatch`, `semver`, `terser`) all reach production dependencies only through Sentry's build-time bundler plugin.
+
 ## 2026-10-11 — Viewer managers can remove comments
 
 - **Every role that can manage viewers can now remove any viewer's comment.** It is granted once, the first time
