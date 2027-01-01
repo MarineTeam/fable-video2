@@ -3,6 +3,13 @@
 All notable changes to the Marine Video Portal. Dates are UTC, matching the
 commit history (`git log --oneline`).
 
+## 2027-01-01 — Caption sanitizer in one pass (CodeQL #8)
+
+- **`lib/captions.js` strips cue markup and stray brackets in a single replace.** The old two-step strip (tags, then
+  every remaining `<`/`>`) was already complete, but CodeQL's incomplete-multi-character-sanitization rule reads one
+  replace at a time and flagged the first. One pass with `TAG_OR_BRACKET` gives identical output (checked against the
+  old version on 200,000 random bracket-heavy strings; the existing `<script` tests are unchanged and pass).
+
 ## 2027-01-01 — Last glob/minimatch alerts cleared
 
 - **`overrides` gives Sentry's bundler plugin a patched glob.** `@sentry/bundler-plugins` requires glob ^13 (and Sentry
