@@ -3,6 +3,16 @@
 All notable changes to the Marine Video Portal. Dates are UTC, matching the
 commit history (`git log --oneline`).
 
+## 2027-01-01 — Dependabot alerts cleared
+
+- **Lockfile moved past the open Dependabot alerts** where a fix exists within range: vite 8.3.4 → 8.4.6 (dev server
+  remote code execution), cross-spawn → 7.1.2 (Windows command and argument injection), js-yaml → 4.4.0, semver
+  6.3.2 / 7.8.6, terser → 5.51.4, zod → 4.6.7 and @vitest/mocker → 4.1.12. `package.json` minimums raised to
+  `next` ^16.5.3 and `@sentry/nextjs` ^10.78.3: `npm audit fix` otherwise trades Sentry back to 10.76.1, inside the
+  tunnel-route bypass it was just moved past. **Still open:** the `glob`/`minimatch` alerts. Sentry's bundler plugin
+  requires glob ^13, which has no patched release, and the only fix npm offers is that same Sentry downgrade; the plugin
+  runs at build time and never handles a request.
+
 ## 2027-01-01 — Next.js 16.5.3 and Sentry 10.78.3 for new critical advisories
 
 - **Locked dependencies moved past two critical advisories.** Next.js 16.4.0 → 16.5.3 (unauthenticated remote code
