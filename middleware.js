@@ -11,6 +11,6 @@ export async function middleware(request) {
 // (lib/cronAuth.js). So is api/unsubscribe, which mail programs call.
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest|sw.js|icon.svg|icon-192.png|icon-512.png|apple-touch-icon.png|api/app-icon|api/cron/|api/unsubscribe).*)',
+    '/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest|sw.js|sw-offline.js|.well-known/assetlinks.json|icon.svg|icon-192.png|icon-512.png|apple-touch-icon.png|api/app-icon|api/cron/|api/unsubscribe).*)',
   ],
 };

@@ -1,3 +1,4 @@
+import { forgetSpace } from '../../../lib/features/groupSpaces';
 import { withMonitorApi } from '../../../lib/monitor';
 import { requireActor } from '../../../lib/guard';
 import { SCOPED_REFUSAL } from '../../../lib/staffScope';
@@ -269,6 +270,8 @@ async function handler(req, res) {
       // after the delete itself: a window naming a deleted group matches no
       // viewer, and is refused if an admin tries to save it again.
       await pruneGroupFromSchedules(id).catch(() => 0);
+      // So does its page and everything written on it (lib/features/groupSpaces.js).
+      await forgetSpace(id).catch((err) => console.error('Could not delete a deleted group\'s page:', err));
       await logAction(admin, 'group.delete', current.name);
       return res.json({ ok: true });
     } catch {

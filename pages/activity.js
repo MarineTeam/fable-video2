@@ -200,9 +200,9 @@ export default function Activity({
         <section className="card card-pad">
           <h2 className="section-title">Podcast feed</h2>
           <p className="muted">
-            Add this link to a podcast app to listen to recordings there. It is private to you —
-            anyone you send it to can listen too, so treat it like a password. These are the video
-            files at their smallest size, so they are still a large download over mobile data.
+            Add this link to a podcast app to listen to recordings there. It is private to you — anyone you send it to
+        can listen too, so treat it like a password. Recordings without an audio version are sent as small video files,
+        which are a larger download over mobile data.
           </p>
           <div className="field-row">
             <input className="input" readOnly value={feedUrl} aria-label="Your private feed link" />

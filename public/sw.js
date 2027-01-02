@@ -6,6 +6,10 @@
    the bump is what evicts manifests stored under the old cache-first rule. */
 const CACHE = 'pvp-static-v2';
 
+/* /downloads, the one page that opens without a connection. Its handlers only
+   ever answer for that page and its own scripts (public/sw-offline.js). */
+importScripts('/sw-offline.js');
+
 /* Icons are immutable for a given deploy — cache-first is right for them. */
 const PRECACHE_ASSETS = ['/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
 
@@ -31,7 +35,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE && !key.startsWith('portal-offline-')).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });

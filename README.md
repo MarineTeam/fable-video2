@@ -84,7 +84,12 @@ pages/
     rating.js             The viewer's own rating of one video
     comments.js           Comments under a video — list / add / delete (author or comments.manage)
     series.js, my-notes.js, watched.js, required.js, live.js, digest.js,
-    search-moments.js, comment-report.js     Viewer routes of lib/features (below)
+    search-moments.js, comment-report.js, browse.js, handouts.js, course.js, groups.js,
+    live-chat.js, language.js, ask.js, media.js, nav.js, watch-extras.js
+                          Viewer routes of lib/features (below)
+    cron/daily.js         Event reminders, the weekly email, the weekly backup (CRON_SECRET)
+    cron/audio.js         What the nightly audio workflow asks and reports (CRON_SECRET)
+    assetlinks.js         /.well-known/assetlinks.json for a packaged Android app; public
     unsubscribe.js        Stops the weekly email from its signed link — no session, POST only
     transcript/[id].js    One video's transcript, for the watch page
     request-access.js     File a self-serve access request (signed in, not yet approved)
@@ -177,7 +182,8 @@ lib/
   comments.js / commentsStore.js         Comments: rules (pure) and storage (atomic per-video cap)
   portal.js               What lib/features needs from this portal: access, library, groups, mail
   features/               Series, notes, required viewing, live events, weekly email, spoken passages,
-                          transcript corrections, exports, backup. The same files in all three portals.
+                          transcript corrections, exports, backup, tags, handouts, courses, group pages,
+                          live chat, listening, languages, AI. The same files in all three portals.
   publicVideos.js / publicVideosStore.js / publicWatch.js   Public (unlisted) videos and their door
   podcast.js / podcastStore.js           Per-subscriber podcast feed and tokens
   siteName.js / siteNameStore.js         The admin-set display name
@@ -241,7 +247,7 @@ eslint.config.mjs         ESLint 10 flat config (next/core-web-vitals)
 | `SENTRY_ORG` / `SENTRY_PROJECT` / `SENTRY_AUTH_TOKEN` | Enable Sentry source-map upload during build. |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Enable **push notifications** (new-video announcements + admin broadcasts). Set **both** to turn the feature on; leave unset and the "Notify me" button and broadcast form stay hidden. Generate a keypair with `npx web-push generate-vapid-keys`. `NEXT_PUBLIC_VAPID_PUBLIC_KEY` is baked in at build time — changing it needs a rebuild, not just a restart. |
 | `VAPID_SUBJECT` | Contact URI for push (a `mailto:` address or https URL). Defaults to `mailto:<first ADMIN_EMAILS entry>`. |
-| `CRON_SECRET` | Optional. Switches on the weekly email (`/api/cron/digest`) and the scheduled transcript collector (`/api/cron/transcripts`, scheduled daily in `vercel.json`). 16+ random characters (**secret**); Vercel sends it to the job automatically. Unset → the route answers 404. |
+| `CRON_SECRET` | Optional. Switches on the daily job (`/api/cron/daily`: event reminders, the weekly email, the backup) and the scheduled transcript collector (`/api/cron/transcripts`, scheduled daily in `vercel.json`). 16+ random characters (**secret**); Vercel sends it to the job automatically. Unset → the route answers 404. |
 | `RESEND_API_KEY` | Enable **emailing share links** to their recipient (via [Resend](https://resend.com)). Unset → the "Email the link" checkbox and "Resend email" button stay hidden and nothing is ever sent. |
 | `MAIL_FROM` | From address for share-link emails, e.g. `Marine Video Portal <share@yourdomain.com>` (must be a Resend-verified sender). Defaults to `onboarding@resend.dev` for testing. |
 | `GEO_WHITELIST` | Comma-separated ISO country codes viewers must connect from, e.g. `US,CA`. Only enforced once the "Enforce viewer geo whitelist" toggle is turned on in `/admin` → Settings (**off by default**); shown read-only there. Unset/empty → inert. |
@@ -251,6 +257,23 @@ eslint.config.mjs         ESLint 10 flat config (next/core-web-vitals)
 | `BUNNY_CDN_HOSTNAME` (podcast) | Also gates the **podcast feed**: without a CDN hostname there is no enclosure URL to publish, so the feed route 404s and the viewer-facing section stays hidden. The feed additionally needs **MP4 Fallback enabled on the Bunny library** — otherwise the `play_*.mp4` files it points at do not exist. |
 | `GROUP_CONTENT_GATING` | Set to `1` to make **group content scopes actually restrict what members can see** (homepage list, collection filters, and direct `/watch/…` links alike). Unset → groups are membership bookkeeping only: scopes are recorded in `/admin` → Groups but change nobody's library. When it is on, a viewer in no group is governed by the live **"viewers in no group see"** setting in that tab (whole library by default, so turning the flag on never silently blanks anyone); a viewer in one or more groups sees exactly the union of those groups' collections and videos, and a group scoped to nothing grants nothing. Owners and role-holders always bypass it — unless a role-holder's roles are **limited to certain groups** (see Roles), who see what those groups see. Share links (`/s/…`, `/b/…`) are never group-gated. |
 | `QUERY_MONITOR_ENABLED` | Set to `true`/`1`/`on`/`yes` (case/whitespace-insensitive) to turn on the **Query Monitor** performance panel — a floating widget, visible to signed-in users, reporting Redis query count/time, outbound third-party API calls (bunny.net, Resend, web-push) count/time, the page's server-render cost, client render time, and process memory/uptime for the current view. Click it to expand a per-request breakdown. Deliberately one server-side var, not a server + `NEXT_PUBLIC_` pair: the browser learns whether it's on at runtime from `/api/monitor` (which 404s outright when off, and requires a signed-in session otherwise — process stats are never exposed to a logged-out visitor), so toggling it needs only a redeploy, not a rebuild. Unset or off → a single cheap env-var check per Redis/API call and nothing else; call sites are otherwise untouched. |
+
+### File storage, backups, audio, AI and Android
+
+All optional; each feature stays hidden or says what is missing until its settings are there.
+
+| Variable | What it does |
+|---|---|
+| `BUNNY_STORAGE_ZONE` | Name of a bunny **Storage** zone (not the Stream library). With the key, switches on handout uploads. This portal keeps to the folder `fable2/`, so portals can share a zone. |
+| `BUNNY_STORAGE_KEY` | The zone's password (**secret**), under *FTP & API access*. |
+| `BUNNY_STORAGE_HOST` | The host shown there, if the zone is not in the default region (`storage.bunnycdn.com`). |
+| `BACKUP_KEY` | 16+ characters (**secret**). Switches on the weekly encrypted backup, together with storage and `CRON_SECRET`. **Keep a copy outside the portal: without it no backup can be opened.** |
+| `BUNNY_AUDIO_HOSTNAME` | Host of a pull zone connected to the storage zone; serves the audio files. |
+| `BUNNY_AUDIO_TOKEN_KEY` | That pull zone's token authentication key (**secret**). Required: turn token authentication **on** first, because the same zone holds the handouts and backups. |
+| `ANTHROPIC_API_KEY` | (**secret**) Switches on *Ask the library* and summary drafts. |
+| `AI_MODEL` | Another Claude model. Default `claude-opus-5-6`, which needs 30-day data retention; an organization with zero data retention should set `claude-opus-5-5`. |
+| `AI_DAILY_LIMIT` | AI uses a day for the whole portal (a question or a draft). Default 200. |
+| `ANDROID_APP_ID`, `ANDROID_CERT_SHA256` | Package name and signing certificate fingerprint(s) of a packaged Android app. Publishes `/.well-known/assetlinks.json`; 404 without both. |
 
 After adding or changing any variable, **redeploy** — changes only apply to new deployments.
 
@@ -405,7 +428,7 @@ Set `RESEND_API_KEY` and (recommended) `MAIL_FROM` to a Resend-verified sender. 
 [FEATURES.md](FEATURES.md) lists what these do. What needs setting up, or care:
 
 - **Weekly email** — needs `RESEND_API_KEY`, the portal's address (`APP_BASE_URL`) and `CRON_SECRET` (16+ random characters). Until
-  all are set, the checkbox is not offered. `/api/cron/digest` runs on Friday and Saturday mornings (UTC,
+  all are set, the checkbox is not offered. `/api/cron/daily` sends it on Friday and Saturday mornings (UTC,
   `vercel.json`); nobody gets two in a week, and the second run finishes what the first could not.
 - **Required viewing and group-only events** go by groups (with `GROUP_CONTENT_GATING=1`). Asking a group to watch a video does not
   give it access; the report marks videos a member cannot see.
@@ -415,6 +438,33 @@ Set `RESEND_API_KEY` and (recommended) `MAIL_FROM` to a Resend-verified sender. 
   push subscriptions and podcast links. It holds email addresses and private notes, so store it accordingly. *Restore*
   replaces every item the file mentions and leaves the rest, which also brings back people removed and share links
   revoked since. Keep the page open until it says it has finished.
+
+## Setting up audio, offline saving, backups and the AI
+
+- **Handouts** — create a Storage zone at bunny.net and set the two `BUNNY_STORAGE_*` values. Links and discussion
+  questions work without it.
+- **Listening and saving for offline** — turn them on in `/admin` → Tools → Listening. Without audio files they use the
+  smallest video file, so the library needs **MP4 Fallback**. Saving also needs the browser to be allowed to read the
+  file: in the pull zone's *Headers* settings, turn on CORS headers and add `mp4` and `mp3` to the list of extensions.
+- **Audio files** — bunny makes none, so `.github/workflows/audio.yml` converts the library on GitHub every night, 20
+  videos at a time:
+  1. Connect a pull zone to the storage zone, turn on **token authentication**, and set `BUNNY_AUDIO_HOSTNAME` and
+     `BUNNY_AUDIO_TOKEN_KEY`.
+  2. In this repository's *Settings → Secrets and variables → Actions*, add the **variable** `PORTAL_URL` (this portal's
+     address) and the **secrets** `CRON_SECRET`, `BUNNY_STORAGE_ZONE` and `BUNNY_STORAGE_KEY` (and `BUNNY_STORAGE_HOST`
+     if the portal has one), with the same values as the portal.
+  3. Run *Audio* from the Actions tab, or wait for the night. It uses GitHub Actions minutes. If the video
+     library only allows certain countries, GitHub's machines have to be in one of them.
+- **Weekly backup** — made by the daily job on the first day, other than Friday and Saturday, when the last is a week old;
+  the newest eight are kept. `/admin` → Tools → Backup lists them, makes one now, and downloads one **decrypted**, which is
+  the file *Restore* takes. They sit in the same bunny account as the videos, so download one somewhere else now and then.
+- **Ask the library and summary drafts** — each question makes two requests to Anthropic and costs money. What is sent is
+  the question, then short transcript passages from videos that person may watch; for a draft, the title and the whole
+  transcript. No name or address is sent. A request one model declines is passed to another by Anthropic
+  (`fallbacks`). Limits are per person and per day (`AI_DAILY_LIMIT`), and set a spending limit in the Anthropic console too.
+  `lib/features/ai.js` uses plain `fetch`, not Anthropic's SDK, under this repo's no-new-dependencies rule.
+- **Daily job** — `/api/cron/daily` sends event reminders every morning, the weekly email on Friday and Saturday, and makes
+  the backup on other days. It needs `CRON_SECRET`.
 
 ## Security notes
 
@@ -447,7 +497,7 @@ Set `RESEND_API_KEY` and (recommended) `MAIL_FROM` to a Resend-verified sender. 
 - **Rate limiting** guards the video list, upload, share-creation, bulk-share, bulk resend/extend/revoke, bulk video ops, and share playback-event endpoints (fails open if the limiter backend is unavailable).
 - **Geo location whitelist is two independent, off-by-default checks** — one for viewers (`GEO_WHITELIST`), one for admins (`ADMIN_GEO_WHITELIST`) — read from Vercel's edge-injected `x-vercel-ip-country` header, with no external geo-IP service or added latency. Each is inert until both its enforcement toggle (`/admin` → Settings) is on **and** its whitelist is non-empty, and each **fails open** (allows the request) when the country can't be determined or a Redis lookup errors, the same "optional feature never half-breaks" contract as push/mail — a geo hiccup never locks out the whole portal. The admin whitelist is a separate env var precisely so a traveling admin is never blocked by the viewer list, and can always be fixed directly in Vercel even if `/admin` is unreachable.
 - **Idle sign-out** logs users out after 30 minutes of inactivity.
-- Direct bunny.net CDN file URLs (`*.b-cdn.net/.../playlist.m3u8`, `play_720p.mp4`) are never used by the app; if you want them fully locked down, enable **Block Direct URL File Access** on the library's Security tab.
+- Direct bunny.net CDN file URLs (`*.b-cdn.net/.../playlist.m3u8`, `play_720p.mp4`) are used only for the podcast feed and for listening or saving offline, always signed and short-lived, and the last two only if staff turn them on; if you want them fully locked down, enable **Block Direct URL File Access** on the library's Security tab.
 
 ---
 

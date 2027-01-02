@@ -3,6 +3,19 @@
 All notable changes to the Marine Video Portal. Dates are UTC, matching the
 commit history (`git log --oneline`).
 
+## 2027-01-02 — Courses, groups, handouts, listening, languages, AI answers and backups
+
+- **Ten features, built the same way in all three portals** (`lib/features`, `components/features`): handouts beside the
+  player; speakers and topics; courses with quizzes and certificates; group pages with a leader's note and discussion;
+  live chat, reminders, calendar entries and recordings; weekly encrypted backups; Ask the library and summary drafts
+  (Claude, answering only from transcripts the asker may watch); listening with the screen off, saving for offline and
+  MP3 podcast episodes; a big-screen page; and the viewer's side in Spanish, French, Portuguese and Simplified Chinese.
+- **Everything is off or hidden until it is set up or used**, except languages, which follow the viewer's browser. New
+  settings are in the README under "File storage, backups, audio, AI and Android".
+- **The daily job is now `/api/cron/daily`** in place of `/api/cron/digest`; `vercel.json` schedules it, nothing to do.
+- **Tests**: every new route runs in `features.redis.test.js` against a real redis-server; `languages.test.js` checks that
+  each language covers every phrase.
+
 ## 2027-01-01 — Series, notes, live events, weekly email and staff tools
 
 - **Thirteen features, built the same way in all three portals** (`lib/features`, `components/features`; what differs

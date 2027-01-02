@@ -8,7 +8,10 @@ const nextConfig = {
   // static-asset exclusion need no changes. The static file it replaced was
   // deleted, so an ordinary rewrite is enough — nothing on disk shadows it.
   async rewrites() {
-    return [{ source: '/manifest.webmanifest', destination: '/api/manifest' }];
+    return [
+      { source: '/manifest.webmanifest', destination: '/api/manifest' },
+      { source: '/.well-known/assetlinks.json', destination: '/api/assetlinks' },
+    ];
   },
   // Baseline response hardening. Deliberately NOT a full CSP: the pre-paint
   // theme script in pages/_document.js and Next's own bootstrap are inline, so

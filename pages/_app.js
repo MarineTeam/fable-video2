@@ -2,12 +2,13 @@ import { useEffect } from 'react';
 import Head from 'next/head';
 import IdleTimeout from '../components/IdleTimeout';
 import QueryMonitor from '../components/QueryMonitor';
+import Translate from '../components/features/Translate';
 import { applyTheme, validateTheme, THEME_STORAGE_KEY } from '../lib/theme';
 import { siteNameOrDefault } from '../lib/siteName';
 import '../styles/globals.css';
 import '../styles/features.css';
 
-export default function App({ Component, pageProps }) {
+export default function App({ Component, pageProps, router }) {
   // Server-resolved and passed through page props, so the tab title is
   // correct in the first HTML response rather than corrected after paint.
   const siteName = siteNameOrDefault(pageProps.siteName);
@@ -39,6 +40,7 @@ export default function App({ Component, pageProps }) {
       </Head>
       {pageProps.user ? <IdleTimeout /> : null}
       <Component {...pageProps} />
+      <Translate path={router.pathname} />
       {pageProps.user ? <QueryMonitor ssrStats={pageProps._monitor} /> : null}
     </>
   );

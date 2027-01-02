@@ -9,6 +9,7 @@ import { filterVideosBySchedule } from '../../../lib/schedule';
 import { loadSchedule, viewerGroupIds } from '../../../lib/scheduleStore';
 import { loadAllNotes } from '../../../lib/notesStore';
 import { getSiteName } from '../../../lib/siteNameStore';
+import { audioIndex, audioUrl } from '../../../lib/features/listening';
 import { emailForFeedToken, podcastEnabled } from '../../../lib/podcastStore';
 import { buildFeedXml, lowestRenditionHeight, mp4Path } from '../../../lib/podcast';
 import { getAppIconVersion } from '../../../lib/appIconStore';
@@ -56,7 +57,7 @@ async function handler(req, res) {
 
   const r = redis();
   const isStaff = owner || staff;
-  const [countRaw, orderRaw, scope, schedule, groupIds, notesByGuid, siteName] = await Promise.all([
+  const [countRaw, orderRaw, scope, schedule, groupIds, notesByGuid, siteName, audio] = await Promise.all([
     r.get(k('settings:homeCount')).catch(() => null),
     r.get(k('order')).catch(() => null),
     contentScopeFor(email, { staff: isStaff }),
@@ -64,6 +65,7 @@ async function handler(req, res) {
     isStaff ? Promise.resolve([]) : viewerGroupIds(email),
     loadAllNotes(),
     getSiteName(),
+    audioIndex(),
   ]);
   const homeCount = Math.min(Math.max(parseInt(countRaw, 10) || 48, 1), 200);
   const order = Array.isArray(orderRaw) ? orderRaw : [];
@@ -90,15 +92,16 @@ async function handler(req, res) {
   const items = applyOrder(videos, order)
     .slice(0, Math.min(homeCount, MAX_ITEMS))
     .map((v) => {
-      const enclosureUrl = signedCdnUrl(
-        mp4Path(v.guid, lowestRenditionHeight(v)),
-        ENCLOSURE_TTL_SECONDS
-      );
+      const sound = audio[v.guid];
+      const enclosureUrl = sound
+        ? audioUrl(v.guid, ENCLOSURE_TTL_SECONDS)
+        : signedCdnUrl(mp4Path(v.guid, lowestRenditionHeight(v)), ENCLOSURE_TTL_SECONDS);
       if (!enclosureUrl) return null;
       return {
         title: v.title || 'Untitled',
         guid: v.guid,
         enclosureUrl,
+        ...(sound ? { type: 'audio/mpeg', lengthBytes: sound.bytes } : {}),
         // A stable address on this app, re-checked per fetch — see
         // pages/api/feed/[token]/[file].js for why art is not a signed URL.
         imageUrl: `${base}/api/feed/${encodeURIComponent(String(req.query.token || ''))}/${encodeURIComponent(v.guid)}.jpg`,
